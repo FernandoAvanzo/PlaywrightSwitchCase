@@ -1,26 +1,24 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { loadEnvironment } from '../src/config/environment';
 
 async function waitForHealth(): Promise<void> {
-  const { baseUrl } = loadEnvironment();
+  const env = loadEnvironment();
   const deadline = Date.now() + 5 * 60_000;
 
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`${baseUrl}/web/login`, { signal: AbortSignal.timeout(3_000) });
+      const response = await fetch(`${env.baseUrl}/web/login`, { signal: AbortSignal.timeout(3_000) });
       if (response.ok) {
-        console.log(`Odoo pronto em ${baseUrl}`);
+        console.log(`Odoo pronto em ${env.baseUrl}`);
         return;
       }
     } catch {
-      // Odoo pode levar alguns minutos para iniciar após a instalação do addon.
+      // A aplicação pode levar alguns minutos para inicializar a base de teste.
     }
-    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await delay(3_000);
   }
 
-  throw new Error(`Odoo não ficou disponível em ${baseUrl} após cinco minutos. Consulte npm run infra:logs.`);
+  throw new Error(`Odoo não ficou disponível em ${env.baseUrl} após cinco minutos. Consulte npm run infra:logs.`);
 }
 
-waitForHealth().catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+void waitForHealth();

@@ -1,70 +1,46 @@
-# Arquitetura do submódulo
+# Arquitetura do módulo
 
-## Escopo
+## Separação entre projetos
 
-`voigt-erp-playwright-e2e` é um projeto Playwright/TypeScript independente da raiz e dos demais
-submódulos. Tem dependências npm, configuração de execução, infraestrutura local, relatórios,
-variáveis e documentação próprias. O arquivo `settings.gradle.kts` apenas registra o diretório no
-projeto multiprojeto para navegação da IDE; Gradle não executa a suíte.
-
-O repositório `voigt-erp-by-odoo` é usado somente como contexto Docker para construir a imagem da
-aplicação alvo. O Compose, o PostgreSQL, os volumes, as credenciais de teste e o navegador ficam
-sob controle deste módulo. Não há bind mount do checkout no container em execução e nenhum arquivo
-do alvo é escrito pelo runner.
+`voigt-erp-playwright-e2e` mantém dependências npm, configuração, fixtures, testes, relatórios e
+documentação próprios. Há uma única ligação intencional com o checkout do Odoo:
+`VOIGT_ODOO_SOURCE_DIR`, no arquivo Compose-only `.env.infra`. O Compose usa essa variável somente
+como contexto para construir a imagem Odoo de teste.
 
 ```text
-Playwright (este módulo)
-        │ HTTP local :18069
-        ▼
-Imagem Odoo construída do checkout alvo ─── PostgreSQL próprio :15432
-        │
-        └── base voigt_playwright + filestore exclusivo
+.env.infra: VOIGT_ODOO_SOURCE_DIR ──> Docker Compose/build ──> imagem Odoo
+                                                                  │
+.env.local ──> Playwright ── HTTP ─────────────────────────────────┘
+     │
+     └── teste, relatórios e artefatos permanecem neste módulo
 ```
 
-O `--project-name voigt-erp-playwright` fixa o namespace de containers e volumes. As portas estão
-presas a `127.0.0.1` e não conflitam com as portas padrão dos outros módulos. `infra:down` remove
-somente o Compose desse nome e seus volumes nomeados. Não use esse comando contra uma stack cujo
-nome tenha sido sobrescrito manualmente.
+O runner TypeScript carrega somente `.env.local`; não lê `VOIGT_ODOO_SOURCE_DIR`, não importa
+arquivos do checkout e não recebe o caminho como configuração de teste. `.env.infra` é separado e
+carregado somente pelos comandos Compose. O checkout não é montado nos containers em execução, e
+nenhum relatório é gravado fora do módulo. Essa variável de build é a única exceção ao isolamento
+entre projetos.
 
-## Camadas do módulo
+## Camadas
 
-- `src/config`: validação de ambiente e guard local;
-- `src/fixtures`: login Odoo por teste, reaproveitando a fixture isolada `page` do Playwright;
+- `src/config`: validação das variáveis do runner e da URL local do Odoo;
+- `src/fixtures`: login isolado por teste e navegação pelo seletor de aplicativos;
 - `tests/smoke`: disponibilidade da interface e autenticação;
-- `tests/recruitment`: navegação inicial do Processo Voigt;
-- `infra`: Compose e configuração exclusiva do Odoo;
-- `scripts`: diagnóstico antes da execução;
-- `docs`: manual operacional e rastreabilidade dos cenários.
+- `tests/recruitment`: navegação de Recrutamento e Processo Voigt;
+- `infra`: Compose que constrói a imagem pelo caminho explicitamente configurado e cria PostgreSQL
+  e filestore descartáveis;
+- `scripts`: diagnóstico do runner e espera pelo health do Odoo;
+- `docs`: operação, matriz e relatório de execução.
 
-## Isolamento e repetibilidade
+## Isolamento
 
-- Cada teste recebe contexto de navegador novo e não depende de estado em memória de outro teste.
-- Os testes iniciais são somente de leitura após autenticar; não criam candidato, aprovação,
+- Cada teste recebe contexto de navegador novo e não depende do estado em memória de outro teste.
+- Os cenários atuais são somente de leitura após autenticar; não criam candidato, aprovação,
   funcionário ou solicitação persistente.
-- Os futuros testes com mutação devem usar registros sintéticos identificáveis pelo prefixo
-  `PW-VOIGT`, preparo próprio por teste e remoção/arquivamento em `finally` ou fixture de escopo de
-  teste. Não compartilhar uma candidatura entre cenários.
-- A base `voigt_playwright` e seus volumes são exclusivos e descartáveis. Não conecte esta suíte a
-  HML ou produção. A configuração verifica hostname local antes de exportar baseURL.
-- A imagem alvo é imutável durante a execução; para incorporar mudanças locais do Odoo, reconstrua
-  a imagem com `npm run infra:up`.
-- O checkout alvo consultado durante a elaboração contém mudanças locais não commitadas. Registre o
-  commit e confira `git status` no checkout Odoo antes de usar a imagem como evidência de regressão;
-  a imagem representa exatamente os arquivos presentes no contexto de build naquele momento.
-
-## Diagnóstico
-
-Saídas Playwright ficam no próprio módulo em `test-results/` e `playwright-report/`; o relatório
-HTML e JUnit nunca são escritos na raiz ou no checkout do Odoo. Trace, screenshot e vídeo são
-preservados somente em caso de falha. Esses artefatos podem conter nomes e conteúdo da interface:
-use apenas base sintética e não os publique com dados reais.
-
-## Referências de desenho
-
-- Monorepo local: módulos autônomos com `package.json`, `playwright.config.ts`, `infra/`, `scripts/`,
-  `tests/` e `docs/` próprios, conforme `ms-payment-playwright-e2e` e
-  `ms-voucher-playwright-e2e`.
-- O relatório de implementação do addon documenta a integração, dependências, gates de etapa,
-  perfis, permissões e requisitos ainda sujeitos à validação de RH/DP e Qualidade.
-- Playwright recomenda isolamento por Browser Context, locators resilientes e auto-waiting. Os
-  detalhes estão nos links oficiais registrados em [matriz](MATRIZ_CENARIOS.md).
+- PostgreSQL e filestore têm volumes exclusivos do projeto Compose. `infra:down` remove somente
+  esses recursos da suíte.
+- Testes futuros com mutação devem usar massa sintética, preparo próprio por teste e limpeza
+  controlada antes de habilitar paralelismo.
+- O runner só aceita hosts locais. Não conecte a produção ou uma base com dados reais.
+- HTML, JUnit, traces, screenshots e vídeos são gerados dentro do módulo e podem conter conteúdo da
+  interface; use somente dados sintéticos.

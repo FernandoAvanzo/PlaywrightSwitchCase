@@ -1,14 +1,12 @@
 # Guia de operação e execução
 
-## 1. Preparar ambiente
+## 1. Preparar o runner
 
-1. Instale Node.js 22, npm, Docker e Docker Compose v2.
-2. Entre em `voigt-erp-playwright-e2e` e copie `.env.example` para `.env.local`.
-3. Confirme `VOIGT_ODOO_SOURCE_DIR` aponta para `voigt-erp-by-odoo` e `ODOO_BASE_URL` aponta para
-   loopback. O caminho relativo de exemplo assume os dois repositórios irmãos em `~/Projects`.
-4. Mantenha `ODOO_DATABASE=voigt_playwright`, as portas exclusivas e `TEST_ENV=local`. Os guards do
-   runner rejeitam hosts externos.
-5. Instale dependências e Chromium:
+1. Instale Node.js 22, npm, Docker Engine e Docker Compose v2.
+2. Copie `.env.example` para `.env.local` e `.env.infra.example` para `.env.infra`.
+3. Configure `VOIGT_ODOO_SOURCE_DIR` no `.env.infra` para apontar ao checkout Odoo local e use as
+   credenciais descartáveis de exemplo. Essa variável é lida pelo Compose, nunca pelo runner.
+4. Instale dependências e Chromium:
 
 ```bash
 npm ci
@@ -16,26 +14,25 @@ npx playwright install chromium
 npm run doctor:env
 ```
 
-O diagnóstico valida as variáveis e imprime apenas URL e nome da base, nunca a senha.
+O runner valida somente as variáveis de `.env.local` e imprime apenas URL e nome da base, nunca a
+senha. A única ligação entre projetos é `VOIGT_ODOO_SOURCE_DIR` no `.env.infra`, usada como contexto
+de build pelo Compose. Ela não é importada pelo TypeScript nem disponibilizada aos testes. O
+Compose não monta o checkout no container; PostgreSQL e filestore são descartáveis e próprios do
+módulo.
 
-## 2. Construir e inicializar Odoo
+## 2. Iniciar a infraestrutura de teste
 
 ```bash
 npm run infra:up
 npm run infra:logs
 ```
 
-O primeiro `infra:up` constrói o Dockerfile do checkout do ERP e inicia um serviço PostgreSQL
-dedicado. O serviço `init` instala base, web, `hr_recruitment` e `voigt_hr_recruitment` sem dados
-demo; só após sucesso o Odoo web fica disponível. O comando aguarda até cinco minutos pela URL de
-health e falha com instrução para consultar logs se a aplicação não iniciar. O startup pode levar
-alguns minutos na primeira compilação. Acesse `http://127.0.0.1:18069/web/login` e use a conta
-`admin`/`admin` da base local. Essa credencial padrão existe somente na base descartável. Se trocar a
-senha pela interface, atualize
-`ODOO_ADMIN_PASSWORD` em `.env.local` para que o runner acompanhe a troca.
-
-Se o checkout mudar, rode `npm run infra:up` novamente para reconstruir a imagem. Não monte o
-checkout como volume no container. Os dados locais persistem até `npm run infra:down`.
+O comando constrói uma imagem de teste usando o caminho `VOIGT_ODOO_SOURCE_DIR`, inicializa uma
+base com `base`, `web`, `hr_recruitment` e `voigt_hr_recruitment`, em português e sem dados demo, e
+aguarda a interface em `http://127.0.0.1:18069`. PostgreSQL e filestore usam volumes próprios da
+suíte. Para incorporar mudanças locais do Odoo, rode `npm run infra:up` para reconstruir a imagem.
+Para atualizar o módulo já instalado na base descartável, recrie a base com `npm run infra:down`
+seguido de `npm run infra:up`.
 
 ## 3. Executar cenários
 
@@ -52,8 +49,8 @@ Para depuração visual: `npm run test:ui`. Para executar um caso por nome:
 npx playwright test -g 'exibe o aplicativo de Recrutamento'
 ```
 
-Cada teste inicia sessão própria; não dependa de login compartilhado entre arquivos. Os quatro
-casos iniciais validam autenticação e navegação e não avançam o processo de pessoas.
+Cada teste inicia sessão própria e não depende de login compartilhado entre arquivos. Os checks
+atuais de navegação são somente de leitura e não avançam o processo de pessoas.
 
 ## 4. Relatórios e diagnóstico
 
@@ -61,28 +58,17 @@ casos iniciais validam autenticação e navegação e não avançam o processo d
 - `playwright-report/`: relatório HTML; abra com `npm run report`.
 - `test-results/junit.xml`: integração com CI.
 - `test-results/artifacts/`: trace, screenshot e vídeo de falhas.
-- `npm run infra:logs`: logs dos serviços isolados.
 
 O trace inclui DOM, ações e possivelmente texto apresentado. Compartilhe somente artefatos
 produzidos com dados sintéticos.
 
-## 5. Encerrar e limpar
+## 5. Operação dos cenários de RH
 
-```bash
-npm run infra:down
-```
+Os fluxos abaixo são roteiro de validação para uma base de teste descartável, não um guia para
+operar contratações reais. Os passos correspondem a requisitos do PR e a comportamentos observados
+nos casos Qure. Use exclusivamente usuários e candidatos fictícios.
 
-Esse comando derruba apenas o projeto Compose `voigt-erp-playwright` e apaga seus volumes nomeados
-(PostgreSQL e filestore). Não reutilize recursos da suíte para outro propósito. A pasta do ERP não
-é apagada nem modificada pelo comando.
-
-## 6. Operação dos cenários de RH
-
-Os fluxos abaixo são roteiro de validação para uma base local descartável, não um guia para operar
-contratações reais. Os passos correspondem ao tutorial e aos comportamentos registrados no relatório
-do addon. Use exclusivamente usuários e candidatos fictícios.
-
-### 6.1 Requisição RQ 077 e vaga
+### 5.1 Requisição RQ 077 e vaga
 
 1. Acesse **Recrutamento > Processo Voigt > Solicitações RQ 077 > Novo**.
 2. Escolha empresa e departamento de teste; selecione uma vaga ativa compatível ou crie vaga de
@@ -97,7 +83,7 @@ do addon. Use exclusivamente usuários e candidatos fictícios.
 6. Altere um dado material de RQ aprovada e confira reabertura para Rascunho e remoção das
    aprovações anteriores.
 
-### 6.2 Candidatura, matriz e entrevistas
+### 5.2 Candidatura, matriz e entrevistas
 
 1. Crie uma candidatura sintética em vaga vinculada à RQ aprovada. Não use nome ou contato real.
 2. Confira o checklist inicial, perfil de vaga e matriz de competências. O mapeamento inicial é
@@ -109,7 +95,7 @@ do addon. Use exclusivamente usuários e candidatos fictícios.
 5. Se executar QAE, confirme revisão vigente e perfil escolar antes. O exemplo de 70/100 é somente
    aritmético e fictício; não cadastre respostas reais.
 
-### 6.3 Checklist e aptidão ocupacional
+### 5.3 Checklist e aptidão ocupacional
 
 1. No checklist, registre recebimento e depois verificação de cada item obrigatório. Dispensa exige
    justificativa e item verificado/dispensado é protegido contra exclusão.
@@ -117,10 +103,11 @@ do addon. Use exclusivamente usuários e candidatos fictícios.
    Apto/Inapto, sem diagnóstico, exame, laudo ou prontuário.
 3. Tente sair da conferência de admissão com item obrigatório pendente ou resultado diferente de
    Apto; avance somente quando os requisitos estiverem satisfeitos.
-4. A restrição de acesso precisa ser validada com os papéis ocupacionais; o relatório concede à
-   Saúde Ocupacional acesso ao modelo restrito, sem ACL direta para `hr.applicant`.
+4. A restrição de acesso precisa ser validada com os papéis ocupacionais; a documentação de
+   requisitos concede à Saúde Ocupacional acesso ao modelo restrito, sem ACL direta para
+   `hr.applicant`.
 
-### 6.4 Proposta e resultado
+### 5.4 Proposta e resultado
 
 1. Aceite: use **Aceitar proposta e contratar**. Confira empregado Odoo vinculado, única etapa
    contratada configurada como Integração RQ 006 e uma integração criada. Não crie empregado nem
@@ -134,17 +121,13 @@ do addon. Use exclusivamente usuários e candidatos fictícios.
 5. RQ 078 é um fluxo separado; exija aprovações de diretoria e RH/DP por pessoas distintas e
    aplique o desligamento nativo de Odoo antes do estado Encerrado.
 
-## 7. Limpeza de dados de exercício
+## 6. Limpeza e limitações
 
-Preferencialmente, recrie a base do zero com `npm run infra:down` e `npm run infra:up`. Isso limpa
-candidaturas, anexos, empregados, auditoria, filas cron e filestore. Para a suíte automatizada
-futura, implementaremos limpeza por fixture apenas para modelos que possam ser removidos sem
-quebrar referências de auditoria. Não reutilize uma base com dados reais.
-
-## 8. Limitações e pontos de validação
+`npm run infra:down` remove o Compose e os volumes descartáveis desta suíte. Não executa comandos
+no checkout Odoo, nem altera banco ou filestore de outra infraestrutura.
 
 - Confirmar as revisões vigentes da PO 017, RQ 006/052/077/078/079/081 e TAB 01 antes de validar
-  critérios de negócio. O relatório indica que parte dos formulários disponíveis estava em análise.
+  critérios de negócio. Os materiais consultados podem estar em análise.
 - A ordem e os gates dos estágios são configuração do administrador; o addon não cria o pipeline.
 - PO 017 e RQ 006 divergem sobre a data da primeira avaliação da integração. O padrão inicial do
   addon é 15 dias e requer decisão empresarial.

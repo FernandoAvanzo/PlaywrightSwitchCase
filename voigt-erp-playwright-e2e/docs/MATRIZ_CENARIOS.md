@@ -13,8 +13,16 @@ validação de negócio. Nenhum resultado operacional é presumido.
 | PW-VOIGT-002 | Acesso | Exibir o aplicativo Recrutamento | Entrada visível para o usuário administrador local | Automatizado |
 | PW-VOIGT-003 | Navegação | Abrir Processo Voigt | Menus de RQ 077, RQ 006 e aptidão aparecem | Automatizado |
 | PW-VOIGT-004 | Navegação | Abrir solicitações de admissão | Lista e ação Novo ficam disponíveis | Automatizado |
+| PW-VOIGT-005 | Multempresa | Abrir Todas as candidaturas | Lista permanece no Recrutamento sem erro de acesso | Automatizado |
+| PW-VOIGT-006 | Integração | Abrir Integração RQ 006 | Lista de integrações fica disponível | Automatizado |
+| PW-VOIGT-007 | Desligamento | Abrir Desligamentos RQ 078 | Lista de solicitações fica disponível | Automatizado |
 
-Comandos: `npm run test:smoke` executa 001–002; `npm run test:recruitment` executa 003–004.
+Comandos: `npm run test:smoke` executa 001–002; `npm run test:recruitment` executa 003–007.
+
+O PW-VOIGT-005 cobre o carregamento e a permanência na lista. A reprodução completa do caso Qure
+`recruitment-all-applicants-multicompany` também requer uma candidatura legada vinculada a vaga de
+outra empresa e uma única empresa ativa. A base descartável desta suíte é instalada sem dados de
+treinamento, portanto esse dado não é presumido nem criado por este teste.
 
 ## Casos de negócio propostos
 
@@ -66,7 +74,7 @@ Comandos: `npm run test:smoke` executa 001–002; `npm run test:recruitment` exe
 
 ## Referências
 
-- Relatório do addon no checkout alvo: `doc/voigt/relatorio_implementacao_voigt_hr_recruitment.md`.
+- [PR #1: fluxo Voigt ponta a ponta](https://github.com/Kezpo-Solutions-Br/voigt-erp-by-odoo/pull/1).
 - [Playwright: isolamento de testes](https://playwright.dev/docs/browser-contexts)
 - [Playwright: locators](https://playwright.dev/docs/locators)
 - [Playwright: boas práticas](https://playwright.dev/docs/best-practices)

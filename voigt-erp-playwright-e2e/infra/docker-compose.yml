@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16.6-bookworm
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${VOIGT_PG_USER:-voigt_test}
+      POSTGRES_PASSWORD: ${VOIGT_PG_PASSWORD:-voigt-test-local}
+    ports:
+      - "127.0.0.1:${VOIGT_PG_PORT:-15432}:5432"
+    volumes:
+      - voigt-playwright-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VOIGT_PG_USER:-voigt_test} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  init:
+    image: voigt-erp-playwright-odoo:local
+    build:
+      context: ${VOIGT_ODOO_SOURCE_DIR:-../../../../Kezpo/voigt-erp-by-odoo}
+      dockerfile: Dockerfile
+    environment: &odoo-env
+      HOST: db
+      PORT: 5432
+      USER: ${VOIGT_PG_USER:-voigt_test}
+      PASSWORD: ${VOIGT_PG_PASSWORD:-voigt-test-local}
+      ADMIN_PASSWD: ${ODOO_ADMIN_PASSWD:-admin-master-local-only-change-me}
+    command: ["-d", "${ODOO_DATABASE:-voigt_playwright}", "-i", "base,web,hr_recruitment,voigt_hr_recruitment", "--without-demo=all", "--load-language=pt_BR", "--stop-after-init"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  odoo:
+    image: voigt-erp-playwright-odoo:local
+    environment: *odoo-env
+    ports:
+      - "127.0.0.1:${VOIGT_ODOO_PORT:-18069}:8069"
+    volumes:
+      - voigt-playwright-filestore:/var/lib/odoo
+    command: ["-d", "${ODOO_DATABASE:-voigt_playwright}"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8069/web/login', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+volumes:
+  voigt-playwright-db:
+  voigt-playwright-filestore:

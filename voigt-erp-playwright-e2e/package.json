@@ -1,0 +1,31 @@
+{
+  "name": "voigt-erp-playwright-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Testes E2E independentes do Recrutamento Voigt no Odoo usando Playwright.",
+  "scripts": {
+    "clean": "rimraf playwright-report test-results",
+    "typecheck": "tsc --noEmit",
+    "doctor:env": "tsx scripts/doctor-env.ts",
+    "wait:health": "tsx scripts/wait-health.ts",
+    "infra:up": "docker compose --project-name voigt-erp-playwright --env-file .env.local -f infra/docker-compose.yml up -d --build && npm run wait:health",
+    "infra:down": "docker compose --project-name voigt-erp-playwright --env-file .env.local -f infra/docker-compose.yml down --volumes --remove-orphans",
+    "infra:logs": "docker compose --project-name voigt-erp-playwright --env-file .env.local -f infra/docker-compose.yml logs -f",
+    "test": "playwright test",
+    "test:local": "cross-env TEST_ENV=local playwright test",
+    "test:smoke": "cross-env TEST_ENV=local playwright test tests/smoke",
+    "test:recruitment": "cross-env TEST_ENV=local playwright test tests/recruitment",
+    "test:ui": "cross-env TEST_ENV=local playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "^24.0.10",
+    "cross-env": "^7.0.3",
+    "dotenv": "^17.2.0",
+    "rimraf": "^6.0.1",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "zod": "^3.25.76"
+  }
+}

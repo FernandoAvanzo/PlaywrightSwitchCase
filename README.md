@@ -1,11 +1,12 @@
 # PlaywrightTestCase
 
 Monorepo de testes automatizados de API, BDD e E2E para os microserviços
-`ms-notification`, `ms-payment` e `ms-voucher`.
+`ms-notification`, `ms-payment`, `ms-voucher` e `voigt-erp-by-odoo`.
 
-As suítes usam Playwright com TypeScript como executor e cliente HTTP. Os cenários atuais não
-automatizam navegador: eles exercitam contratos REST, jornadas integradas, processamento
-assíncrono, filas, persistência, resiliência, segurança e chamadas a dependências simuladas.
+As suítes usam Playwright com TypeScript para API e navegador. Os três módulos de microserviços
+priorizam contratos REST, jornadas integradas, processamento assíncrono, filas, persistência,
+resiliência, segurança e chamadas a dependências simuladas; o módulo Voigt automatiza a interface
+web do Odoo em uma infraestrutura local própria.
 
 > O nome lógico da raiz em `settings.gradle.kts` é `PlaywrightTestCase`. O diretório do checkout
 > atual ainda se chama `PlaywrightSwitchCase`; essa diferença não altera a execução das suítes.
@@ -17,23 +18,24 @@ assíncrono, filas, persistência, resiliência, segurança e chamadas a depend�
 | [`ms-notification-playwright-e2e`](ms-notification-playwright-e2e/README.md) | `ms-notification` | SMS, WhatsApp BLiP/Salesforce, Voucher adhoc, Routeasy, notificações, filas e observabilidade | 68 em 13 specs |
 | [`ms-payment-playwright-e2e`](ms-payment-playwright-e2e/README.md) | `ms-payment` | crédito, PIX, split, contrato, retry, idempotência e sanitização | 9 em 7 specs |
 | [`ms-voucher-playwright-e2e`](ms-voucher-playwright-e2e/README.md) | `ms-voucher` | setup, pricing, venda, notificação, mensagens funcionais e operações em lote | 48 em 10 specs |
+| [`voigt-erp-playwright-e2e`](voigt-erp-playwright-e2e/README.md) | `voigt-erp-by-odoo` | interface Recrutamento Voigt, RQ 077, RQ 006 e aptidão ocupacional | 4 casos iniciais em 2 specs |
 
-Os números refletem `npx playwright test --list` executado em 24/07/2026. Declarações
-parametrizadas explicam por que os 125 casos coletados são gerados por 118 declarações
-`test(...)`.
+Os três primeiros módulos somavam 125 casos gerados por 118 declarações `test(...)` no inventário
+executado em 24/07/2026. Esse inventário histórico não inclui os quatro casos declarados no módulo
+Voigt, que ainda não foram executados neste checkout.
 
 ## Como o monorepo está organizado
 
-Este repositório adota o conceito de monorepo porque mantém, em uma única raiz Git, três projetos
-relacionados, com documentação e visão arquitetural compartilhadas. Ao mesmo tempo, preserva a
+Este repositório adota o conceito de monorepo porque mantém, em uma única raiz Git, quatro suítes
+relacionadas, com documentação e visão arquitetural compartilhadas. Ao mesmo tempo, preserva a
 autonomia de cada suíte:
 
 - cada subprojeto possui seu próprio `package.json`, dependências, configuração TypeScript,
   configuração Playwright, variáveis de ambiente e comandos npm;
 - testes, clientes HTTP, builders de massa, scripts e infraestrutura local ficam próximos do
-  microserviço que validam;
+  sistema alvo que validam;
 - os módulos podem evoluir e ser executados separadamente;
-- `settings.gradle.kts` registra os três módulos no projeto lógico `PlaywrightTestCase`, facilitando
+- `settings.gradle.kts` registra os módulos no projeto lógico `PlaywrightTestCase`, facilitando
   a navegação como projeto multiprojeto;
 - a raiz não é um npm workspace e o Gradle não executa os scripts npm. Os comandos de teste devem
   ser iniciados dentro do subprojeto correspondente.
@@ -61,10 +63,18 @@ PlaywrightTestCase/
 │   ├── docker-compose.yml
 │   ├── package.json
 │   └── playwright.config.ts
-└── ms-voucher-playwright-e2e/
+├── ms-voucher-playwright-e2e/
     ├── docker/
     ├── fixtures/
     ├── postman/
+    ├── scripts/
+    ├── src/
+    ├── tests/
+    ├── docs/
+    ├── package.json
+    └── playwright.config.ts
+└── voigt-erp-playwright-e2e/
+    ├── infra/
     ├── scripts/
     ├── src/
     ├── tests/
@@ -79,8 +89,8 @@ O fluxo predominante é:
 
 ```text
 spec Playwright
-    -> cliente HTTP do serviço alvo
-    -> microserviço em local, HML ou PROD
+    -> cliente HTTP ou navegador para o sistema alvo
+    -> serviço em local, HML ou PROD
     -> banco, fila ou dependência mockada
     -> polling/journal do WireMock/consulta de fila
     -> asserções de contrato e regra de negócio
@@ -157,6 +167,17 @@ Principais áreas:
 Consulte o [README do módulo](ms-voucher-playwright-e2e/README.md) e sua
 [matriz BDD/E2E](ms-voucher-playwright-e2e/docs/matriz-bdd-e2e.md).
 
+### `voigt-erp-playwright-e2e`
+
+Valida a interface web do processo de Recrutamento Voigt em uma base Odoo local descartável. A
+infraestrutura própria constrói a imagem usando o checkout `voigt-erp-by-odoo` e inicia seu próprio
+PostgreSQL e filestore; o checkout alvo não é montado no runner nem usado para executar os testes.
+
+Os primeiros casos cobrem autenticação, presença do app Recrutamento e navegação para RQ 077, RQ 006
+e avaliações de aptidão. A [matriz de cenários](voigt-erp-playwright-e2e/docs/MATRIZ_CENARIOS.md)
+registra a cobertura de negócio planejada e as regras de isolamento. Consulte também o
+[guia de operação](voigt-erp-playwright-e2e/docs/GUIA_OPERACAO.md).
+
 ## Pré-requisitos
 
 - Node.js 20 ou superior;
@@ -182,7 +203,8 @@ Os caminhos das aplicações alvo são configuráveis por:
 
 - `MS_NOTIFICATION_SOURCE_DIR`;
 - `MS_PAYMENT_PROJECT_DIR`;
-- `MS_VOUCHER_PROJECT_DIR`.
+- `MS_VOUCHER_PROJECT_DIR`;
+- `VOIGT_ODOO_SOURCE_DIR`.
 
 Prefira arquivos `.env` locais e ignorados pelo Git para caminhos, credenciais e tokens reais.
 Use os arquivos `.example` disponíveis em cada módulo como referência.
@@ -191,16 +213,13 @@ Use os arquivos `.example` disponíveis em cada módulo como referência.
 
 Execute os comandos a partir do módulo desejado.
 
-| Objetivo | Notification | Payment | Voucher |
-|---|---|---|---|
-| Validar ambiente | `npm run lint:env` | `npm run doctor:env` | `npm run doctor:env` |
-| Subir dependências locais | `npm run compose:up` | `npm run infra:up` | `npm run infra:up` |
-| Subir dependências e aplicação | incluído em `compose:up` | `npm run infra:up:app` | `npm run infra:up:app` |
-| Executar local | `npm run test:local` | `npm run test:local` | `npm run test:local` |
-| Executar HML | `npm run test:hml` | `npm run test:hml` | `npm run test:hml` |
-| Executar PROD seguro | `npm run test:prod` | `npm run test:prod` | `npm run test:prod` |
-| Abrir relatório | `npm run report` | `npm run report` | `npm run report` |
-| Derrubar infraestrutura | `npm run compose:down` | `npm run infra:down` | `npm run infra:down` |
+| Objetivo | Notification | Payment | Voucher | Voigt ERP |
+|---|---|---|---|---|
+| Validar ambiente | `npm run lint:env` | `npm run doctor:env` | `npm run doctor:env` | `npm run doctor:env` |
+| Subir dependências e aplicação local | `npm run compose:up` | `npm run infra:up:app` | `npm run infra:up:app` | `npm run infra:up` |
+| Executar local | `npm run test:local` | `npm run test:local` | `npm run test:local` | `npm run test:local` |
+| Abrir relatório | `npm run report` | `npm run report` | `npm run report` | `npm run report` |
+| Derrubar infraestrutura | `npm run compose:down` | `npm run infra:down` | `npm run infra:down` | `npm run infra:down` |
 
 Exemplo:
 
@@ -251,6 +270,15 @@ Esses diretórios são locais e não devem ser versionados.
   técnicos.
 - [Documentação de voucher](ms-voucher-playwright-e2e/docs/): matriz, guias BDD, execução local,
   local-HML e relatórios das regras em lote.
+
+## Submódulo Voigt ERP
+
+`voigt-erp-playwright-e2e` mantém testes de interface, scripts, configuração e documentação
+próprios. Sua infraestrutura constrói a imagem do Odoo usando o checkout alvo somente como contexto
+de build e executa a aplicação com PostgreSQL e volumes exclusivos. Não usa infraestrutura nem
+variáveis dos outros módulos. Veja [README](voigt-erp-playwright-e2e/README.md),
+[guia de operação](voigt-erp-playwright-e2e/docs/GUIA_OPERACAO.md) e
+[matriz de cenários](voigt-erp-playwright-e2e/docs/MATRIZ_CENARIOS.md).
 
 ## Adição de um novo subprojeto
 
